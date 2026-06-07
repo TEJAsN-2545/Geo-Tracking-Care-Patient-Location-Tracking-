@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GeoGuard - Location Tracking</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .hero {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 100px 0;
+        }
+        .feature-card {
+            border: none;
+            border-radius: 15px;
+            transition: transform 0.3s;
+        }
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+        .map-container {
+            height: 400px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-map-marker-alt"></i> GeoGuard
+            </a>
+            <div class="navbar-nav ms-auto">
+                {% if session.user_id %}
+                    <a class="nav-link" href="/logout">Logout ({{ session.username }})</a>
+                {% else %}
+                    <a class="nav-link" href="/login">Login</a>
+                    <a class="nav-link" href="/register">Register</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="container mt-3">
+                {% for message in messages %}
+                    <div class="alert alert-info alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="hero text-center">
+        <div class="container">
+            <h1 class="display-4 fw-bold">GeoGuard</h1>
+            <p class="lead fs-4">Real-time Location Tracking & Safety Alerts</p>
+            <p class="mb-4">Monitor patient locations and receive instant alerts when they leave safe zones</p>
+            <div class="mt-4">
+                <a href="/register" class="btn btn-light btn-lg me-3">
+                    <i class="fas fa-user-plus"></i> Get Started
+                </a>
+                <a href="/login" class="btn btn-outline-light btn-lg">
+                    <i class="fas fa-sign-in-alt"></i> Login
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card feature-card h-100 shadow">
+                    <div class="card-body text-center p-4">
+                        <i class="fas fa-map-marker-alt fa-3x text-primary mb-3"></i>
+                        <h4>Real-time Tracking</h4>
+                        <p>Monitor patient locations in real-time with GPS accuracy</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4">
+                <div class="card feature-card h-100 shadow">
+                    <div class="card-body text-center p-4">
+                        <i class="fas fa-bell fa-3x text-warning mb-3"></i>
+                        <h4>Instant Alerts</h4>
+                        <p>Get email and SMS notifications when patients leave safe zones</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4">
+                <div class="card feature-card h-100 shadow">
+                    <div class="card-body text-center p-4">
+                        <i class="fas fa-shield-alt fa-3x text-success mb-3"></i>
+                        <h4>Safety Zones</h4>
+                        <p>Define custom safe zones for each patient with adjustable radius</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Demo Map -->
+        <div class="row mt-5">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-map"></i> How It Works</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>1. Set Safe Zone</h6>
+                                <p>Define a geographical area where the patient should stay</p>
+                                
+                                <h6>2. Real-time Monitoring</h6>
+                                <p>System continuously tracks patient's location</p>
+                                
+                                <h6>3. Instant Alerts</h6>
+                                <p>If patient leaves safe zone, caretakers get immediate notifications</p>
+                                
+                                <h6>4. Emergency Features</h6>
+                                <p>Patients can trigger emergency alerts anytime</p>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="map-container bg-light d-flex align-items-center justify-content-center">
+                                    <div class="text-center text-muted">
+                                        <i class="fas fa-map-marked-alt fa-4x mb-3"></i>
+                                        <p>Interactive Safe Zone Map</p>
+                                        <small>Shows patient location and safe zone boundaries</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

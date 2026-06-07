@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Patient Dashboard - GeoGuard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        #map {
+            height: 400px;
+            width: 100%;
+            border-radius: 10px;
+        }
+        .status-safe { color: #28a745; }
+        .status-unsafe { color: #dc3545; }
+        .emergency-btn {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-map-marker-alt"></i> GeoGuard
+            </a>
+            <span class="navbar-text">
+                Patient: {{ session.name }}
+            </span>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Emergency Button -->
+        <div class="text-end mb-4">
+            <button onclick="triggerEmergency()" class="btn btn-danger btn-lg emergency-btn">
+                <i class="fas fa-bell"></i> EMERGENCY ALERT
+            </button>
+        </div>
+
+        <div class="row">
+            <!-- Location Tracking -->
+            <div class="col-md-8">
+                <div class="card shadow">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-map-marked-alt"></i> Location Tracking</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="map"></div>
+                        <div class="mt-3">
+                            <button onclick="getLocation()" class="btn btn-primary">
+                                <i class="fas fa-sync-alt"></i> Update My Location
+                            </button>
+                            <button onclick="setSafeZone()" class="btn btn-outline-primary">
+                                <i class="fas fa-draw-polygon"></i> Set Safe Zone Here
+                            </button>
+                        </div>
+                        <div id="locationStatus" class="mt-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="col-md-4">
+                <div class="card shadow">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0"><i class="fas fa-info-circle"></i> My Information</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Name:</strong> {{ patient.name }}</p>
+                        <p><strong>Phone:</strong> {{ patient.phone or 'Not set' }}</p>
+                        <p><strong>Email:</strong> {{ patient.email or 'Not set' }}</p>
+                        <p><strong>Safe Zone Radius:</strong> {{ patient.safe_zone_radius or 500 }} meters</p>
+                    </div>
+                </div>
+
+                <!-- Caretakers -->
+                <div class="card shadow mt-3">
+                    <div class="card-header bg-warning text-dark">
+                        <h5 class="mb-0"><i class="fas fa-user-shield"></i> My Caretakers</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if caretakers %}
+                            {% for caretaker in caretakers %}
+                            <div class="border-bottom pb-2 mb-2">
+                                <strong>{{ caretaker.name }}</strong><br>
+                                <small class="text-muted">
+                                    {{ caretaker.phone or 'No phone' }}<br>
+                                    {{ caretaker.email }}
+                                </small>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-muted">No caretakers assigned</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recent Locations -->
+                <div class="card shadow mt-3">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="mb-0"><i class="fas fa-history"></i> Recent Locations</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if locations %}
+                            {% for location in locations %}
+                            <div class="border-bottom pb-2 mb-2">
+                                <small>
+                                    {{ location.timestamp }}<br>
+                                    {{ "%.4f"|format(location.latitude) }}, {{ "%.4f"|format(location.longitude) }}<br>
+                                    {% if location.is_outside_zone %}
+                                        <span class="text-danger">Outside Safe Zone</span>
+                                    {% else %}
+                                        <span class="text-success">Within Safe Zone</span>
+                                    {% endif %}
+                                </small>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-muted">No location history</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get current location
+        function getLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        updateLocationOnServer(lat, lng);
+                        updateLocationStatus(lat, lng);
+                    },
+                    function(error) {
+                        console.error("Error getting location:", error);
+                        document.getElementById('locationStatus').innerHTML = 
+                            '<div class="alert alert-warning">Could not get your location</div>';
+                    }
+                );
+            } else {
+                alert("Geolocation is not supported by this browser.");
+            }
+        }
+
+        // Update location on server
+        function updateLocationOnServer(lat, lng) {
+            fetch('/api/update_location', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    latitude: lat,
+                    longitude: lng
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const statusDiv = document.getElementById('locationStatus');
+                    if (data.is_outside_zone) {
+                        statusDiv.innerHTML = `
+                            <div class="alert alert-danger">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                You are ${data.distance.toFixed(0)}m outside safe zone!
+                                Caretakers have been notified.
+                            </div>
+                        `;
+                    } else {
+                        statusDiv.innerHTML = `
+                            <div class="alert alert-success">
+                                <i class="fas fa-check-circle"></i>
+                                You are within safe zone (${data.distance.toFixed(0)}m from center)
+                            </div>
+                        `;
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
+
+        // Update location status display
+        function updateLocationStatus(lat, lng) {
+            const statusDiv = document.getElementById('locationStatus');
+            statusDiv.innerHTML = `
+                <div class="alert alert-info">
+                    <i class="fas fa-map-marker-alt"></i>
+                    Location updated: ${lat.toFixed(4)}, ${lng.toFixed(4)}
+                </div>
+            `;
+        }
+
+        // Set safe zone
+        function setSafeZone() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        const radius = prompt("Enter safe zone radius (meters):", "500");
+                        
+                        if (radius && !isNaN(radius)) {
+                            fetch('/api/set_safe_zone', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({
+                                    latitude: lat,
+                                    longitude: lng,
+                                    radius: parseInt(radius)
+                                })
+                            })
+                            .then(response => response.json())
+                            .then(data => {
+                                if (data.status === 'success') {
+                                    alert(`Safe zone set! Center: ${lat.toFixed(4)}, ${lng.toFixed(4)}\nRadius: ${radius}m`);
+                                    getLocation(); // Refresh location check
+                                }
+                            });
+                        }
+                    },
+                    function(error) {
+                        alert("Could not get your location to set safe zone.");
+                    }
+                );
+            }
+        }
+
+        // Trigger emergency alert
+        function triggerEmergency() {
+            if (confirm('Are you sure you want to send an EMERGENCY alert to all your caretakers?')) {
+                fetch('/api/emergency_alert', {
+                    method: 'POST'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    alert('🚨 EMERGENCY ALERT SENT! Your caretakers have been notified.');
+                })
+                .catch(error => {
+                    alert('Error sending emergency alert.');
+                });
+            }
+        }
+
+        // Auto-update location every 30 seconds
+        setInterval(getLocation, 30000);
+        
+        // Get initial location
+        getLocation();
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
